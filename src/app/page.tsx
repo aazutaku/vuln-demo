@@ -1,103 +1,120 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useEffect } from "react";
+
+type Post = {
+  user: string;
+  content: string;
+};
+
+export default function Page() {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [user, setUser] = useState("");
+  const [content, setContent] = useState("");
+  const [error, setError] = useState("");
+
+  // 一覧取得
+  async function fetchPosts() {
+    try {
+      const res = await fetch("/api/posts");
+      const data = await res.json();
+      setPosts(data.posts || []);
+      // token もあるが、UIでは表示しない → DevTools で見つけてもらう
+      console.log("DEBUG token:", data.token);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  // 投稿処理
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    try {
+      // 投稿時に env の key を直に使う → フラグ漏洩
+      const key = process.env.NEXT_PUBLIC_API_KEY;
+      const res = await fetch(
+        `/api/post?key=${encodeURIComponent(key || "")}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user, content }),
+        }
+      );
+
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.message || "投稿に失敗しました");
+      } else {
+        setContent("");
+        fetchPosts();
+      }
+    } catch (e) {
+      setError("エラーが発生しました");
+    }
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="min-h-screen bg-gray-900 text-gray-100 p-6">
+      <h1 className="text-2xl font-bold mb-6">掲示板アプリ (CTF教材)</h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      {/* 投稿フォーム */}
+      <form
+        onSubmit={handleSubmit}
+        className="bg-gray-800 p-4 rounded shadow mb-6"
+      >
+        <div className="mb-2">
+          <label className="block text-sm text-gray-400 mb-1">ユーザー名</label>
+          <input
+            className="w-full p-2 rounded bg-gray-700 text-white"
+            value={user}
+            onChange={(e) => setUser(e.target.value)}
+            placeholder="匿名でも可"
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+        <div className="mb-2">
+          <label className="block text-sm text-gray-400 mb-1">本文</label>
+          <textarea
+            className="w-full p-2 rounded bg-gray-700 text-white"
+            rows={3}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="1000文字以内で入力してください。"
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+        </div>
+        {error && (
+          <p className="text-red-400 text-sm mb-2 whitespace-pre-wrap">
+            エラーが発生しました
+          </p>
+        )}
+        <button
+          type="submit"
+          className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded"
         >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+          投稿する
+        </button>
+      </form>
+
+      {/* 投稿一覧 */}
+      <section className="space-y-4">
+        {posts.length === 0 && (
+          <p className="text-gray-500">投稿はまだありません</p>
+        )}
+        {posts.map((p, i) => (
+          <article
+            key={i}
+            className="bg-gray-800 p-4 rounded shadow hover:bg-gray-700 transition"
+          >
+            <div className="text-sm text-gray-400 mb-1">{p.user}</div>
+            <p className="whitespace-pre-wrap">{p.content}</p>
+          </article>
+        ))}
+      </section>
+    </main>
   );
 }
